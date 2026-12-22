@@ -1,0 +1,26 @@
+name: CaillouOS CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  build-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer la toolchain OS bare-metal
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm gcc gcc-multilib binutils grub-pc-bin xorriso python3
+      - name: Compiler noyau et ISO GRUB
+        run: make all && make iso
+      - name: Lancer l'audit dynamique CaillouOS
+        run: make audit
+      - name: Archiver le rapport d'audit
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: caillou-audit-report
+          path: tests/audit-report.txt

@@ -1,0 +1,10 @@
+=== Rapport d'audit dynamique CaillouOS ===
+Date : 2026-12-22T16:24:42Z
+
+[OK]   Couverture Makefile : 100% des .c/.s sont compiles
+[OK]   Securite pile ASM : .note.GNU-stack present partout
+[OK]   Audit statique Python (ASCII, LibC, braces, icones) OK
+[OK]   Compilation GCC/NASM stricte : 0 erreur, 0 warning
+       Taille binaire :   81919	    228	8817472	8899619	 87cc23	build/kernel.bin
+[OK]   Budget memoire kernel : _kernel_end = 0x00980000 (~9 Mo < 28 Mo marge sur 32 Mo)
+[OK]   ELF GNU_STACK : non executable
