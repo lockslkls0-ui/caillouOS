@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CaillouOS — Banc Noyau & Kit Bare-Metal</title>
+    <meta
+      name="description"
+      content="Micro-OS interactif dans le navigateur (ordonnanceur préemptif, mémoire paginée 4 Ko, système de fichiers persistant, IDT, shell) accompagné d’un kit noyau bare-metal C/ASM prêt pour QEMU."
+    />
+    <meta property="og:title" content="CaillouOS — Banc Noyau & Kit Bare-Metal" />
+    <meta
+      property="og:description"
+      content="Testez un vrai micro-noyau interactif dans le navigateur et exportez le code source C/Multiboot2 prêt à booter dans QEMU."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#0c0f14] text-slate-100 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

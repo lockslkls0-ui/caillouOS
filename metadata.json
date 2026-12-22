@@ -1,0 +1,6 @@
+{
+  "name": "Luminance",
+  "description": "Interactive dark and light theme toggle with localStorage persistence, system preference sync, and smooth Tailwind CSS transitions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
