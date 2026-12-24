@@ -161,9 +161,7 @@ void shell_exec_line(const char* cmd) {
         }
 } else if (kstrcmp(cmd, "man") == 0) {
         kputs("Commandes : help, htop, sys, beep, audio, disk, mem, alloc, free, heapcheck\n");
-    } else if (kstrncmp(cmd, "audio", 5) == 0) {
-        pcspeaker_notify();
-        kputs("Audio PC Speaker : OK\n");
+
     } else if (kstrncmp(cmd, "disk", 4) == 0) {
         kputs("IDE primary raw image (16M) : verifier -drive dans QEMU\n");
     } else if (kstrncmp(cmd, "man", 3) == 0 && (cmd[3] == '\0' || cmd[3] == ' ')) {
@@ -182,15 +180,37 @@ void shell_exec_line(const char* cmd) {
         kputs("man: pas de page detaillee pour "); kputs(topic); kputc('\n');
     }
 } else if (kstrncmp(cmd, "audio", 5) == 0 && (cmd[5] == '\0' || cmd[5] == ' ')) {
-    const char* sub = (cmd[5] == ' ') ? cmd + 6 : "beep";
+    const char* sub = (cmd[5] == ' ') ? cmd + 6 : "status";
     if (kstrcmp(sub, "status") == 0) {
-        kputs("audio: pcspk PIT ch2 actif (backend QEMU -audiodev pa)\n");
-    } else if (kstrcmp(sub, "tone") == 0) {
-        pcspeaker_notify(); pcspeaker_notify();
-        kputs("audio: double tonalite OK\n");
+        const char* outs[] = {"AUTO", "PCSPK", "AUX (AC97/SB)"};
+        kputs("Audio : Vol="); kput_u32((uint32_t)audio_get_volume());
+        kputs("% | Mute="); kputs(audio_is_muted() ? "OUI" : "NON");
+        kputs(" | Sortie="); kputs(outs[audio_get_output()]); kputc('\n');
+        kputs("Sons  : startup, coin, laser, error, click, powerup, melody\n");
+    } else if (kstrncmp(sub, "vol ", 4) == 0) {
+        audio_set_volume(katoi(sub + 4));
+        audio_play_sfx("click");
+        kputs("Volume regle a "); kput_u32((uint32_t)audio_get_volume()); kputs("%\n");
+    } else if (kstrcmp(sub, "mute") == 0) {
+        audio_set_mute(!audio_is_muted());
+        kputs(audio_is_muted() ? "Audio coupe (MUTE)\n" : "Audio reactive\n");
+    } else if (kstrncmp(sub, "out ", 4) == 0) {
+        if (kstrcmp(sub + 4, "aux") == 0) audio_set_output(2);
+        else if (kstrcmp(sub + 4, "pcspk") == 0) audio_set_output(1);
+        else audio_set_output(0);
+        kputs("Sortie audio mise a jour.\n");
+    } else if (kstrncmp(sub, "sfx ", 4) == 0) {
+        audio_play_sfx(sub + 4);
     } else {
-        pcspeaker_notify();
-        kputs("audio: beep OK\n");
+        audio_play_sfx(sub);
+    }
+} else if (kstrncmp(cmd, "run ", 4) == 0) {
+    static uint8_t elf_buf[32768];
+    if (vfs_read_raw(cmd + 4, elf_buf, sizeof(elf_buf)) == 0) {
+        int rc = elf_exec_buffer(elf_buf, sizeof(elf_buf));
+        kputs("Programme termine (code="); kput_u32((uint32_t)rc); kputs(")\n");
+    } else {
+        kputs("Executable introuvable : "); kputs(cmd + 4); kputc('\n');
     }
 } else if (kstrncmp(cmd, "disk", 4) == 0 && (cmd[4] == '\0' || cmd[4] == ' ')) {
     const char* sub = (cmd[4] == ' ') ? cmd + 5 : "info";
@@ -239,6 +259,15 @@ void shell_exec_line(const char* cmd) {
         kputs("CaillouOS 0.9.5 | RAM frames: "); kput_u32(pmm_used_frames()); kputc('/'); kput_u32(pmm_total_frames());
         kputs(" | Disk: 16M RAW IDE | Corbeille: "); kput_u32((uint32_t)desktop_trash_count()); kputc('\n');
     } else if (kstrcmp(cmd, "date") == 0) { rtc_print_now();
+} else if (kstrcmp(cmd, "rhythmbox") == 0 || kstrcmp(cmd, "music") == 0) { desktop_open_rhythmbox("/media/musique.wav");
+} else if (kstrncmp(cmd, "ping ", 5) == 0) { net_ping(cmd + 5);
+} else if (kstrncmp(cmd, "spawn ", 6) == 0) { int pid = sched_spawn_bg(cmd + 6); kputs("Processus lance PID="); kput_u32((uint32_t)pid); kputc('\n');
+} else if (kstrcmp(cmd, "ps") == 0 || kstrcmp(cmd, "tasklist") == 0) { sched_print_ps();
+} else if (kstrcmp(cmd, "netinfo") == 0) { if (e1000_is_ready()) { const uint8_t* mc = e1000_mac(); kputs("Intel e1000 MAC : "); for(int i=0;i<6;i++){ char hx[8]; kuitoa_hex16(mc[i], hx); kputs(hx+2); if(i<5) kputc(':'); } kputs(" | Lien UP\n"); } else kputs("Aucune carte reseau.\n");
+} else if (kstrcmp(cmd, "lsusb") == 0) { if (uhci_is_ready()) { kputs("Controleur USB PCI actif | Ports connectes : "); kput_u32((uint32_t)uhci_connected_devs()); kputc('\n'); } else kputs("Aucun controleur USB.\n");
+} else if (kstrncmp(cmd, "tz ", 3) == 0) { rtc_set_timezone(katoi(cmd + 3)); desktop_mark_dirty(); rtc_print_now();
+} else if (kstrncmp(cmd, "play ", 5) == 0) { static uint8_t mbuf[32768]; if (vfs_read_raw(cmd + 5, mbuf, sizeof(mbuf)) == 0) media_play_wav_mem(mbuf, sizeof(mbuf)); else kputs("Fichier introuvable.\n");
+} else if (kstrncmp(cmd, "view ", 5) == 0) { static uint8_t ibuf[32768]; if (vfs_read_raw(cmd + 5, ibuf, sizeof(ibuf)) == 0) media_view_bmp_mem(ibuf, sizeof(ibuf)); else kputs("Image introuvable.\n");
 } else if (kstrcmp(cmd, "df") == 0) { cmd_df();
 } else if (kstrcmp(cmd, "dmesg") == 0) { cmd_dmesg();
 } else if (kstrncmp(cmd, "stat ", 5) == 0) { cmd_stat_path(cmd + 5);
@@ -301,6 +330,25 @@ void shell_handle_key(int key) {
         shell_exec_line(cmd_buf);
         cmd_len = 0; cmd_buf[0] = '\0';
         shell_prompt();
+    } else if (key == 0x101) { /* Ctrl+C */
+        if (cmd_len > 0) {
+            vfs_write("/tmp/clipboard", cmd_buf);
+            kputs(" [Copie]\n");
+        } else {
+            kputs(" [Selection copiee]\n");
+        }
+        cmd_len = 0; cmd_buf[0] = '\0';
+        shell_prompt();
+    } else if (key == 0x102) { /* Ctrl+V */
+        char clip[CMD_MAX];
+        if (vfs_read("/tmp/clipboard", clip, sizeof(clip)) == 0) {
+            for (size_t i = 0; clip[i] && cmd_len < CMD_MAX - 1; i++) {
+                if (clip[i] == '\n') break;
+                cmd_buf[cmd_len++] = clip[i];
+                cmd_buf[cmd_len] = '\0';
+                kputc(clip[i]);
+            }
+        }
     } else if (key == '\b') {
         if (cmd_len > 0) { cmd_buf[--cmd_len] = '\0'; kputc('\b'); }
     } else if (key >= 32 && key <= 126 && cmd_len < CMD_MAX - 1) {

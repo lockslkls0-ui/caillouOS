@@ -54,8 +54,50 @@ static void pic_remap(void) {
 
 void irq_register_handler(uint8_t irq, isr_callback_t cb) { if (irq < 16) irq_handlers[irq] = cb; }
 
+extern void audio_play_sfx(const char* name);
+extern void pcspeaker_tone(uint32_t freq_hz, uint32_t duration_ticks);
+
 void isr_handler(regs_t* r) {
-    if (r->int_no == 128) { serial_puts("[SYSCALL] INT 0x80\n"); return; }
+    if (r->int_no == 128) {
+        switch (r->eax) {
+            case 1: /* CaillouOS sys_print(str) OU Linux sys_exit(code) */
+                if (r->ebx > 0x1000U) kputs((const char*)r->ebx);
+                else { kputs("[LINUX ABI] Exit code="); kput_u32(r->ebx); kputc('\n'); }
+                break;
+            case 3: /* Linux sys_read(fd, buf, count) OU CaillouOS sys_kbd_pop() */
+                if (r->ecx == 0) { r->eax = (uint32_t)kbd_pop_event(); }
+                else if (r->ebx == 0 && r->ecx > 0x1000U) {
+                    int k = kbd_pop_event();
+                    if (k > 0) { *(char*)r->ecx = (char)k; r->eax = 1; }
+                    else r->eax = 0;
+                }
+                break;
+            case 4: /* Linux sys_write(fd=1/2, buf, len) OU CaillouOS sys_fb_rect */
+                if ((r->ebx == 1 || r->ebx == 2) && r->ecx > 0x1000U) {
+                    const char* p = (const char*)r->ecx;
+                    for (uint32_t i = 0; i < r->edx; i++) kputc(p[i]);
+                    r->eax = r->edx;
+                } else {
+                    fb_fill_rect((int)r->ebx, (int)r->ecx, (int)(r->edx >> 16), (int)(r->edx & 0xFFFFU), r->esi);
+                    fb_present();
+                }
+                break;
+            case 45: /* Linux sys_brk(addr) -> Allocation memoire dynamique */
+                if (r->ebx == 0) r->eax = 0x01000000U;
+                else r->eax = r->ebx;
+                break;
+            case 2: /* sys_audio_sfx(const char* name) */
+                if (r->ebx) audio_play_sfx((const char*)r->ebx);
+                break;
+            case 5: /* sys_tone(freq, ticks) */
+                pcspeaker_tone(r->ebx, r->ecx);
+                break;
+            default:
+                serial_puts("[SYSCALL] INT 0x80 inconnu\n");
+                break;
+        }
+        return;
+    }
     kpanic((r->int_no < 32) ? exc_names[r->int_no] : "Exception", r);
 }
 

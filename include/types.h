@@ -113,13 +113,22 @@ int  mouse_y(void);
 typedef struct {
     uint8_t  bus, slot, func;
     uint16_t vendor_id, device_id;
-    uint8_t  class_code, subclass;
+    uint8_t  class_code, subclass, prog_if;
+    uint32_t bar[6];
 } pci_dev_t;
 
 void             pci_scan(void);
 int              pci_count(void);
 const pci_dev_t* pci_get(int idx);
+const pci_dev_t* pci_find_device(uint8_t class_code, uint8_t subclass);
+void             pci_enable_bus_master(const pci_dev_t* dev);
 const char*      pci_class_name(uint8_t class_code, uint8_t subclass);
+
+/* drivers/ahci.c */
+int ahci_init(void);
+int ahci_is_ready(void);
+int ahci_read_sector(uint32_t lba, uint8_t buf[512]);
+int ahci_write_sector(uint32_t lba, const uint8_t buf[512]);
 
 /* drivers/fb.c */
 typedef struct {
@@ -182,6 +191,7 @@ void     pmm_free_frame(uint32_t phys_addr);
 uint32_t pmm_used_frames(void);
 uint32_t pmm_total_frames(void);
 void     paging_init(uint32_t fb_phys_addr, uint32_t fb_size_bytes);
+void     paging_map_mmio(uint32_t phys_addr);
 void     heap_init(void);
 void*    kmalloc(size_t size);
 void     kfree(void* ptr);
@@ -190,6 +200,8 @@ size_t   heap_used_bytes(void);
 /* fs */
 void        vfs_init(void);
 int         vfs_read(const char* path, char* out, size_t max_len);
+int         vfs_read_raw(const char* path, uint8_t* out, size_t max_len);
+int         vfs_write_raw(const char* path, const uint8_t* data, size_t len);
 int         vfs_write(const char* path, const char* content);
 int         vfs_delete(const char* path);
 int         vfs_count(void);
@@ -224,6 +236,9 @@ void desktop_mark_dirty(void);
 void desktop_sample_metrics(void);
 void desktop_tick_ui(void);
 void desktop_render(void);
+void desktop_open_rhythmbox(const char* path);
+int desktop_start_is_open(void);
+void desktop_start_handle_key(int key);
 void desktop_open_window(int id);
 void desktop_set_panel_tab(int tab);
 void desktop_load_note(const char* path);
@@ -234,6 +249,52 @@ void desktop_toggle_start_menu(void);
 void desktop_close_popups(void);
 int  desktop_active_window(void);
 int  desktop_has_modal(void);
+
+/* net/net.c, fs/fat32.c, kernel/sched.c */
+int  net_ping(const char* ip_str);
+int  fat32_inspect_lba(uint32_t start_lba);
+void sched_init(void);
+int  sched_spawn_bg(const char* name);
+void sched_print_ps(void);
+
+/* drivers/e1000.c & drivers/uhci.c */
+int  e1000_init(void);
+int  e1000_is_ready(void);
+const uint8_t* e1000_mac(void);
+int  e1000_send_packet(const void* data, uint16_t len);
+int  uhci_init(void);
+int  uhci_is_ready(void);
+int  uhci_connected_devs(void);
+
+/* drivers/ac97.c & drivers/rtc.c */
+int  ac97_init(void);
+int  ac97_is_ready(void);
+void ac97_set_hw_volume(int vol_percent);
+void ac97_play_chord(const uint32_t* freqs, int count, uint32_t duration_ms, int vol_percent);
+void ac97_play_raw_pcm(const int16_t* samples, uint32_t num_samples, int channels, int vol_percent);
+void ac97_stop(void);
+void ac97_play_wav_offset(const int16_t* samples, uint32_t total_samples, uint32_t start_sample, uint32_t rate, int channels, int vol_percent);
+
+typedef struct {
+    uint8_t sec, min, hour, day, month;
+    uint16_t year;
+} rtc_time_t;
+void rtc_read_time(rtc_time_t* out);
+void rtc_set_timezone(int offset_hours);
+int  rtc_get_timezone(void);
+int  media_play_wav_mem(const uint8_t* data, size_t size);
+int  media_view_bmp_mem(const uint8_t* data, size_t size);
+
+/* drivers/pcspeaker.c & kernel/elf.c */
+void audio_set_volume(int vol);
+int  audio_get_volume(void);
+void audio_set_mute(int mute);
+int  audio_is_muted(void);
+void audio_set_output(int out);
+int  audio_get_output(void);
+void audio_play_sfx(const char* name);
+void pcspeaker_tone(uint32_t freq_hz, uint32_t duration_ticks);
+int  elf_exec_buffer(const uint8_t* data, size_t size);
 
 /* kernel/shell.c & main.c */
 void shell_init(void);

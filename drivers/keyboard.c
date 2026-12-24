@@ -38,21 +38,30 @@ static void push_evt(int ev) {
     if (next != kbd_tail) { kbd_buf[kbd_head] = ev; kbd_head = next; }
 }
 
+static int ctrl_down = 0;
+
 static void kbd_irq(regs_t* r) {
     (void)r;
     uint8_t sc = inb(0x60);
     if (sc == 0xE0) { ext_prefix = 1; return; }
     if (ext_prefix) {
         ext_prefix = 0;
+        if (sc == 0x1D) { ctrl_down = 1; return; }
+        if (sc == 0x9D) { ctrl_down = 0; return; }
         if (sc == 0x48) push_evt(KEY_UP);
         else if (sc == 0x50) push_evt(KEY_DOWN);
         return;
     }
+    if (sc == 0x1D) { ctrl_down = 1; return; }
+    if (sc == 0x9D) { ctrl_down = 0; return; }
     if (sc == 0x2A || sc == 0x36) { shift_down = 1; return; }
     if (sc == 0xAA || sc == 0xB6) { shift_down = 0; return; }
     if (sc & 0x80) return;
     char c = g_azerty ? (shift_down ? azerty_s[sc] : azerty_n[sc])
                       : (shift_down ? qwerty_s[sc] : qwerty_n[sc]);
+    if (ctrl_down && (c == 'c' || c == 'C')) { push_evt(0x101); return; }
+    if (ctrl_down && (c == 'v' || c == 'V')) { push_evt(0x102); return; }
+    if (ctrl_down && (c == 'x' || c == 'X')) { push_evt(0x103); return; }
     if (c) push_evt((unsigned char)c);
 }
 

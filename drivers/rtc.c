@@ -1,13 +1,18 @@
-/* drivers/rtc.c - Horloge temps reel CMOS RTC (ASCII strict) */
+/* drivers/rtc.c — Horloge temps reel CMOS RTC + Fuseau Horaire (UTC+11 Noumea par defaut) */
 #include "types.h"
 
 #define CMOS_ADDR 0x70U
 #define CMOS_DATA 0x71U
 
-typedef struct {
-    uint8_t sec, min, hour, day, month;
-    uint16_t year;
-} rtc_time_t;
+static int tz_offset_hours = 11; /* UTC+11 (Noumea) par defaut */
+
+void rtc_set_timezone(int offset_hours) {
+    if (offset_hours < -12) offset_hours = -12;
+    if (offset_hours > 14)  offset_hours = 14;
+    tz_offset_hours = offset_hours;
+}
+
+int rtc_get_timezone(void) { return tz_offset_hours; }
 
 static uint8_t cmos_read(uint8_t reg) {
     outb(CMOS_ADDR, reg);
@@ -39,32 +44,31 @@ void rtc_read_time(rtc_time_t* out) {
     if (!(reg_b & 0x02U) && (h & 0x80U)) {
         h = (uint8_t)(((h & 0x7FU) + 12U) % 24U);
     }
-    out->sec = s;
-    out->min = m;
-    out->hour = h;
-    out->day = d;
+
+    int local_h = (int)h + tz_offset_hours;
+    int local_d = (int)d;
+    if (local_h >= 24) { local_h -= 24; local_d += 1; }
+    else if (local_h < 0) { local_h += 24; if (local_d > 1) local_d -= 1; }
+
+    out->sec   = s;
+    out->min   = m;
+    out->hour  = (uint8_t)local_h;
+    out->day   = (uint8_t)local_d;
     out->month = mo;
-    out->year = (uint16_t)(2000U + y);
+    out->year  = (uint16_t)(2000U + y);
 }
 
 void rtc_print_now(void) {
     rtc_time_t t;
     rtc_read_time(&t);
-    kput_u32(t.year);
-    kputc('-');
-    if (t.month < 10U) kputc('0');
-    kput_u32(t.month);
-    kputc('-');
-    if (t.day < 10U) kputc('0');
-    kput_u32(t.day);
-    kputc(' ');
-    if (t.hour < 10U) kputc('0');
-    kput_u32(t.hour);
-    kputc(':');
-    if (t.min < 10U) kputc('0');
-    kput_u32(t.min);
-    kputc(':');
-    if (t.sec < 10U) kputc('0');
-    kput_u32(t.sec);
-    kputc('\n');
+    kput_u32(t.year); kputc('-');
+    if (t.month < 10U) kputc('0'); kput_u32(t.month); kputc('-');
+    if (t.day < 10U) kputc('0'); kput_u32(t.day); kputc(' ');
+    if (t.hour < 10U) kputc('0'); kput_u32(t.hour); kputc(':');
+    if (t.min < 10U) kputc('0'); kput_u32(t.min); kputc(':');
+    if (t.sec < 10U) kputc('0'); kput_u32(t.sec);
+    kputs(" (UTC");
+    if (tz_offset_hours >= 0) { kputc('+'); kput_u32((uint32_t)tz_offset_hours); }
+    else { kputc('-'); kput_u32((uint32_t)(-tz_offset_hours)); }
+    kputs(")\n");
 }

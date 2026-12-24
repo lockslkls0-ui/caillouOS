@@ -84,9 +84,15 @@ void kmain(uint32_t magic, uint32_t mb_info_addr) {
     heap_init();
     serial_puts("[OK] GDT/IDT/PMM/Paging/Heap\n");
     pci_scan();
+    if (ahci_init() == 0) serial_puts("[OK] Disque SATA AHCI detecte et actif\n");
+    else serial_puts("[WARN] Aucun disque AHCI (mode RAM/ATA)\n");
     hw_probe();
     vfs_init();
     pit_init(100U);
+    sched_init();
+    if (ac97_init() == 0) serial_puts("[OK] Carte son Intel AC97 PCM 48kHz active\n");
+    if (e1000_init() == 0) serial_puts("[OK] Carte reseau Intel e1000 Gigabit active\n");
+    if (uhci_init() == 0) serial_puts("[OK] Controleur USB PCI actif\n");
     kbd_init();
     fb_init(&fb_info);
     hw_set_mouse_ok(mouse_init((int)fb_width(), (int)fb_height()));
@@ -98,6 +104,7 @@ void kmain(uint32_t magic, uint32_t mb_info_addr) {
 
     desktop_play_splash();
     desktop_show_login();
+    audio_play_sfx("startup");
     serial_puts("[OK] CaillouOS login screen ready\n");
 
     kset_color(0x38BDF8U, 0x0B);
@@ -121,6 +128,8 @@ void kmain(uint32_t magic, uint32_t mb_info_addr) {
                 if (ev == '\n' || ev == ' ') desktop_enter_desktop();
             } else if (ev == 27 && desktop_has_modal()) {
                 desktop_close_popups();
+            } else if (desktop_start_is_open()) {
+                desktop_start_handle_key(ev);
             } else if (desktop_active_window() == WIN_NOTES) {
                 desktop_notes_handle_key(ev);
             } else if (desktop_active_window() == WIN_CALC) {
